@@ -36,6 +36,7 @@ turns on "all audio to the headset" just for Sony's own headsets.
 | Controller needed | No |
 | Changes to `dev_flash` | None (the optional PS2 patch changes the emulator, reversibly) |
 | PS2 games (`ps2_netemu`): game sound in the headset | Yes, after a one-click patch of the emulator (step 6): volume wheel (Kraken format) and "Headset Volume" in the PS menu |
+| Together with PS3-Dualsense and PS3-PS2NetEMU-MCSlots (PS2 emulator) | Yes, in any order of installation; each one can be updated or removed on its own |
 
 Supported headsets: any USB headset the PS3 accepts as an audio device. The
 volume wheel works when the headset reports it as a standard HID Consumer
