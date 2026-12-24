@@ -4,6 +4,7 @@
 [![Platform](https://img.shields.io/badge/Platform-PS3_CFW_(Cobra)-orange.svg)]()
 [![Firmware](https://img.shields.io/badge/Firmware-4.84_CEX-informational.svg)]()
 [![Status](https://img.shields.io/badge/Status-Working_on_hardware-brightgreen.svg)]()
+[![Release](https://img.shields.io/github/v/release/MrPrinceYL/PS3-Headset-Output)](https://github.com/MrPrinceYL/PS3-Headset-Output/releases/latest)
 
 A PS3 plugin that sends **all audio** to a USB headset: the XMB, PS3 games,
 videos, YouTube and every other app. The headset's own **volume wheel**
