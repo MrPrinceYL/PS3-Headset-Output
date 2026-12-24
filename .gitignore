@@ -1,0 +1,10 @@
+obj/
+sdk/
+*.prx
+*.sym
+*.o
+*.7z
+*.elf
+*.self
+ps2_netemu/scetool/
+__pycache__/
