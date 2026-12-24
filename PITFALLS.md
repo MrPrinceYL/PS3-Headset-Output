@@ -50,7 +50,8 @@ pitfall.
 | What | Who |
 |---|---|
 | Text `0x4800..0x7E00` | PS3-Dualsense |
-| Zero tail `0x2900AC..0x2FF940` | `0x2E0000..0x2F0000` PS3-PS2NetEMU-MCSlots, `0x2F0000..0x2FF940` this project |
+| Zero tail `0x2900AC..0x2FF940` | `0x2D0000..0x2E0000` PS3-Dualsense (nex, from v3.2.0), `0x2E0000..0x2F0000` PS3-PS2NetEMU-MCSlots, `0x2F0000..0x2FF940` this project |
+| Pad type struct (TOC `-0x5B80` → copy at `0x4800`) and its five fixed-offset reads `0xBC7C8`, `0xBCDF8`, `0xBCFB4`, `0xBD400` (LED +0xB4 → +0xE4), `0xBD0E4` (port order +0xD0 → +0x100) | PS3-Dualsense |
 | `0x31753F0` / `0x31753F8` / `0x3175400..0x3175478` | MCSlots / this project (`struct hs`) / PS3-Dualsense nex |
 | `0x5ED58` bl FUN_85684 | this project only |
 | Menu vtable `0x949A78` +0x10/+0x30/+0x38, text call `0x270CE4` | chained by MCSlots and this project (`netemu_chain.py`, section below) |
@@ -73,7 +74,7 @@ all three projects' PITFALLS.md: change it in all three together.
   A real change needs a new layout number that older code refuses cleanly
   (it then says "a patch this does not know").
 - Owners. Zero tail of the text segment `0x2900AC..0x2FF940` (nothing refers
-  to it; PS3-Dualsense uses none of it):
+  to it; PS3-Dualsense uses `0x2D0000..0x2E0000` since v3.2.0):
 
   | Project | Space | .bss pointer | Menu ids | Other hooks |
   |---|---|---|---|---|
