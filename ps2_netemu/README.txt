@@ -47,12 +47,20 @@ INSTALL
 
 TOGETHER WITH OTHER PS2 EMULATOR PATCHES
 ----------------------------------------
-The patch adds itself on top of what is in the emulator; the other patches
-(PS3-Dualsense, PS3-PS2NetEMU-MCSlots "Assign Slots") keep working. Order:
-PS3-Dualsense first (its installer starts from its own copy of the original
-emulator and so removes the other patches), then MC Slots, then this one.
-Run install_hs_netemu.bat again after every install or update of the
-others (to update MC Slots, remove this patch first).
+The three PS2 emulator patches (PS3-Dualsense: DualSense,
+PS3-PS2NetEMU-MCSlots: "Assign Slots", PS3-Headset-Output: headset) work in
+any combination and in any order. Each installer keeps the other patches,
+and each patch can be updated or removed on its own. The PS menu always
+shows "Headset Volume", "Assign Slots", "Controller Settings".
+
+This needs PS3-Dualsense v3.1.10, PS3-PS2NetEMU-MCSlots v1.1.0 and
+PS3-Headset-Output v1.1.0 or newer. With older versions:
+  PS3-Dualsense v3.1.9          its installer removes the other two patches:
+                                update it, or run their installers again
+                                after it.
+  PS3-Dualsense v3.1.8 or older contains its own "Assign Slots": the other
+                                installers refuse, update PS3-Dualsense first.
+  MC Slots / Headset v1.0.0     keeps working; just update it.
 
 
 REMOVE

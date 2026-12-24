@@ -99,9 +99,14 @@ wsl.exe -d Ubuntu -u root -- bash -lc "cd /mnt/e/PS3-Headset-Output/obj && /usr/
 - Installer `make_hs_netemu.py`: patches the live emulator as it is
   (original, or with the PS3-Dualsense and/or MC Slots patches), refuses an
   old PS3-Dualsense build with its own headset driver (patch H, `0x5ED58`
-  taken). Order on the console: PS3-Dualsense (its installer starts from
-  the original and wipes the others), MC Slots, then this one (on top). Backup of the previous file:
+  taken) or with its own "Assign Slots" (v3.1.8). Backup of the previous file:
   `/dev_hdd0/plugins/ps2_netemu_before_headset.self`.
+- The three PS2 emulator patches (PS3-Dualsense, PS3-PS2NetEMU-MCSlots,
+  PS3-Headset-Output) share `ps2_netemu/netemu_chain.py`, byte-identical in
+  all three repos: install, update and remove in any order. Change it only
+  in all three together and keep every project working with the others'
+  released versions (version table and rules: PITFALLS, "Shared PS2 emulator
+  chain", the same section in all three; update it in all three).
 - Wheel: report id `0x52` (Kraken V3 format) only; other headsets use the
   menu entry.
 - Never commit decrypted or patched emulator files. Offline tests: the

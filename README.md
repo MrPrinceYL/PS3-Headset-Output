@@ -24,7 +24,7 @@ turns on "all audio to the headset" just for Sony's own headsets.
 
 ## What works
 
-| | |
+| Feature | Status |
 |---|---|
 | All system audio in the headset: XMB, PS3 games, XMB video player, YouTube, apps | Yes |
 | Volume levels 0 to 10 (3 dB a step), level 5 at boot | Yes |
@@ -111,12 +111,23 @@ the level, and the PS menu of the game gets **Headset Volume** (Off, 1..10).
    verified on the PS3`.
 5. Plug the headset in and start a PS2 game.
 
-The patch goes on top of whatever is in the emulator, so the other PS2
-emulator patches keep working:
-[PS3-Dualsense](https://github.com/MrPrinceYL/PS3-Dualsense) and
-[PS3-PS2NetEMU-MCSlots](https://github.com/MrPrinceYL/PS3-PS2NetEMU-MCSlots)
-("Assign Slots"). Install those first, then this one; run it again after
-updating them. `remove_hs_netemu.bat` takes exactly this patch out again. Details:
+**Together with the other PS2 emulator patches:** the three PS2 emulator
+patches, [PS3-Dualsense](https://github.com/MrPrinceYL/PS3-Dualsense)
+(DualSense), [PS3-PS2NetEMU-MCSlots](https://github.com/MrPrinceYL/PS3-PS2NetEMU-MCSlots)
+("Assign Slots") and [PS3-Headset-Output](https://github.com/MrPrinceYL/PS3-Headset-Output)
+(headset), work in any combination and in any order. Each installer keeps
+the other patches, and each patch can be updated or removed on its own. The
+PS menu always shows "Headset Volume", "Assign Slots", "Controller Settings".
+This needs PS3-Dualsense v3.1.10, PS3-PS2NetEMU-MCSlots v1.1.0 and
+PS3-Headset-Output v1.1.0 or newer. With older versions:
+
+| Installed | What to do |
+|---|---|
+| PS3-Dualsense v3.1.9 | its installer removes the other two patches: update it, or run their installers again after it |
+| PS3-Dualsense v3.1.8 or older | contains its own "Assign Slots": the other installers refuse, update PS3-Dualsense first |
+| PS3-PS2NetEMU-MCSlots or PS3-Headset-Output v1.0.0 | keeps working; just update it |
+
+`remove_hs_netemu.bat` takes exactly this patch out again. Details:
 [`ps2_netemu/README.txt`](ps2_netemu/README.txt).
 
 > [!NOTE]
