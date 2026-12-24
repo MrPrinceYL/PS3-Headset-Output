@@ -79,9 +79,9 @@ all three projects' PITFALLS.md: change it in all three together.
   |---|---|---|---|---|
   | PS3-PS2NetEMU-MCSlots | `0x2E0000..0x2F0000` | `0x31753F0` | `0x40..0x5F` | none |
   | PS3-Headset-Output | `0x2F0000..0x2FF940` | `0x31753F8` | `0x60..0x6B` | `0x5ED58` (driver) |
-  | PS3-Dualsense | none in the tail | `0x3175400..0x3175478` (nex) | none | its own sites, never the ones above |
+  | PS3-Dualsense | `0x2D0000..0x2E0000` (nex, from v3.2.0; not a link) | `0x3175400..0x3175478` (nex) | none | its own sites, never the ones above |
 
-  A new link takes a free 64 KiB in `0x2A0000..0x2E0000`, a free .bss word,
+  A new link takes a free 64 KiB in `0x2A0000..0x2D0000`, a free .bss word,
   a free id range from `0x40` up, its own magic `XXNE` and an entry in
   `NAMES`. Shared hooks: menu vtable `0x949A78` +0x10/+0x30/+0x38 and the
   item text call `0x270CE4`.
