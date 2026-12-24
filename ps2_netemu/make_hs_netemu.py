@@ -6,10 +6,10 @@ the old file on the console, upload, read back and compare.
   python make_hs_netemu.py --ps3 192.168.1.50 --remove   # take the patch out again
 
 The emulator on the PS3 is patched as it is: the original one, or one that
-already carries another patch of the same menu (such as PS3-Dualsense's PS2
-patch, which then keeps working). Install that other patch first: its
-installer starts again from its own copy of the original emulator, which
-removes this patch; run this one again afterwards.
+already carries other patches (PS3-Dualsense's PS2 patch,
+PS3-PS2NetEMU-MCSlots' "Assign Slots"), which then keep working. Install
+those first (PS3-Dualsense's installer starts again from its own copy of the
+original emulator, which removes this patch); run this one again afterwards.
 
 Needs webMAN MOD on the PS3 (FTP server and /dev_blind). scetool and the PS3
 keys cannot be shipped with this project: on Windows, without --scetool, they

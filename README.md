@@ -111,10 +111,12 @@ the level, and the PS menu of the game gets **Headset Volume** (Off, 1..10).
    verified on the PS3`.
 5. Plug the headset in and start a PS2 game.
 
-The patch goes on top of whatever is in the emulator, so other PS2 emulator
-patches of the PS menu (such as PS3-Dualsense's "Assign Slots") keep
-working. Install those first, then this one; run it again after updating
-them. `remove_hs_netemu.bat` takes exactly this patch out again. Details:
+The patch goes on top of whatever is in the emulator, so the other PS2
+emulator patches keep working:
+[PS3-Dualsense](https://github.com/MrPrinceYL/PS3-Dualsense) and
+[PS3-PS2NetEMU-MCSlots](https://github.com/MrPrinceYL/PS3-PS2NetEMU-MCSlots)
+("Assign Slots"). Install those first, then this one; run it again after
+updating them. `remove_hs_netemu.bat` takes exactly this patch out again. Details:
 [`ps2_netemu/README.txt`](ps2_netemu/README.txt).
 
 > [!NOTE]

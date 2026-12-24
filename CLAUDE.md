@@ -3,8 +3,14 @@
 PS3-Headset-Output: a VSH plugin for PS3 CFW that sends all system audio
 (XMB, games, videos, apps) to a USB headset and reads the headset's volume
 wheel. Independent of PS3-Dualsense (`E:\PS3-Dualsense`, controllers only):
-no shared code, no shared files on the console. An optional PS2 emulator
-patch (`ps2_netemu/`) is being moved here from PS3-Dualsense.
+no shared code, no shared files on the console. Optional PS2 emulator
+patch in `ps2_netemu/`. A third project, PS3-PS2NetEMU-MCSlots
+(`E:\PS3-PS2NetEMU-MCSlots`, "Assign Slots"), patches the same emulator.
+
+## Read first
+
+**`PITFALLS.md` before every change.** Rules, regression checklist, the map
+of what each project uses in the XMB and in the emulator, past findings.
 
 ## Working style
 
@@ -28,8 +34,8 @@ patch (`ps2_netemu/`) is being moved here from PS3-Dualsense.
   `/getmem.ps3mapi?proc=16777984&addr=<hex>&len=<n>` (VSH pid 16777984),
   `/setmem.ps3mapi?proc=16777984&addr=<hex>&val=<hex>`, `/peek.lv2?<addr>`.
 - Plugin: `/dev_hdd0/plugins/headset_output.sprx`, listed in
-  `/dev_hdd0/boot_plugins.txt` before ds45pad (keep ds45pad last; edit only
-  our line, never rewrite the file; back it up first).
+  `/dev_hdd0/boot_plugins.txt` before mcslots and ds45pad (keep ds45pad
+  last; edit only our line, never rewrite the file; back it up first).
 - Log: `/dev_hdd0/tmp/headset_output.log` (`all_audio=0`, `volume`,
   `keys=<VID:PID>` on a good boot).
 - Test headset: Razer Kraken V3 HyperSense, USB `1532:0533`. It must be the
@@ -91,11 +97,14 @@ wsl.exe -d Ubuntu -u root -- bash -lc "cd /mnt/e/PS3-Headset-Output/obj && /usr/
   at `0x3174478` reach about +0x828, PS3-Dualsense's nex state is
   `0x3175400..0x3175478`).
 - Installer `make_hs_netemu.py`: patches the live emulator as it is
-  (original or with the PS3-Dualsense patch), refuses an old PS3-Dualsense
-  build with its own headset driver (patch H, `0x5ED58` taken). The
-  PS3-Dualsense installer starts from its original backup and so removes
-  this patch: install it first. Backup of the previous file:
+  (original, or with the PS3-Dualsense and/or MC Slots patches), refuses an
+  old PS3-Dualsense build with its own headset driver (patch H, `0x5ED58`
+  taken). Order on the console: PS3-Dualsense (its installer starts from
+  the original and wipes the others), MC Slots, then this one (on top). Backup of the previous file:
   `/dev_hdd0/plugins/ps2_netemu_before_headset.self`.
 - Wheel: report id `0x52` (Kraken V3 format) only; other headsets use the
   menu entry.
-- Never commit decrypted or patched emulator files.
+- Never commit decrypted or patched emulator files. Offline tests: the
+  decrypted original `E:\PS3-Dualsense\re\netemu\ps2_netemu.elf`, SELF
+  `re\netemu\backup\ps2_netemu_ORIGINAL.self`; scetool with keys
+  `E:/PS3-Dualsense/ps2_netemu/scetool/scetool.exe`.

@@ -47,11 +47,12 @@ INSTALL
 
 TOGETHER WITH OTHER PS2 EMULATOR PATCHES
 ----------------------------------------
-The patch adds itself on top of what is in the emulator. Another patch of
-the same PS menu (for example PS3-Dualsense's "Assign Slots") keeps working.
-Install the other patch first: its installer starts from its own copy of the
-original emulator and so removes this patch. Run install_hs_netemu.bat again
-after every install or update of the other patch.
+The patch adds itself on top of what is in the emulator; the other patches
+(PS3-Dualsense, PS3-PS2NetEMU-MCSlots "Assign Slots") keep working. Order:
+PS3-Dualsense first (its installer starts from its own copy of the original
+emulator and so removes the other patches), then MC Slots, then this one.
+Run install_hs_netemu.bat again after every install or update of the
+others (to update MC Slots, remove this patch first).
 
 
 REMOVE
