@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="app/ICON0.PNG" alt="HeadsetRGB icon" width="320">
+# PS3 Headset Output w/ HeadsetRGB
 
-# PS3 Headset Output
+<img src="app/ICON0.PNG" alt="HeadsetRGB icon" width="320">
 
 **Every sound of the PS3 in your USB headset, and its lighting set on the PS3.**
 
@@ -339,7 +339,7 @@ App: PSL1GHT, `make pkg` in `app/` builds `app/HeadsetRGB.pkg`.
   background.
 - [W95FA](https://fontsarena.com) by Alina Sava, FontsArena (SIL Open Font License): the app's font.
 - [aldostools](https://github.com/aldostools): webMAN MOD; Cobra and PS3 homebrew documentation.
-- prynce vv
+- [prynce vv](https://projectvv.de/): 🌏 + ↑ + ↓.
 
 ## License
 
