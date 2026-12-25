@@ -13,6 +13,8 @@ pitfall.
 - Test on the console before pushing. No release until the user says so.
 - Never patch read-only text of the system (VSH, sys_audio) at run time. The
   plugin only uses services (sys_config, syscall 620, notifications).
+- Music: only free tracks in the repository and the package (now "Underwater
+  Ambient Pad", CC0), never the user's own WAV or game music: copyright.
 - Never commit Sony binaries (decrypted or patched `ps2_netemu`, `sys_audio`,
   VSH dumps), scetool keys, the Sony SDK, `re/`, `*.7z`.
 - PS2 part: emulator text is read only at run time; `r2` is the emulator's
@@ -28,10 +30,21 @@ pitfall.
    the headset (the headset is the output device in Audio Device Settings).
 3. Wheel: one level per notch, one notification "Headset Volume: N" about
    0.7 s after the last notch; level 0 is silent; boot level 5.
-4. PS2 game: sound in the headset and on the TV, wheel works, PS menu
-   "Headset Volume" (Off, 1..10) above "Assign Slots".
+4. PS2 game: sound in the headset only, wheel works, PS menu "Headset
+   Volume" (Off, 1..10) above "Assign Slots".
+   Unplug and plug in (XMB, PS3 game, video, PS2 game): TV sound back after
+   unplugging; after plugging in the TV is silent, the wheel works, the
+   colour is back. Log: `tv_off=0`, `tv_on=0`.
 5. With PS3-Dualsense: DualSense in XMB and PS2 game unchanged.
-6. Install and `--remove` of the PS2 patch offline give back the previous
+6. HeadsetRGB app: names the headset, X applies and saves (on the headset
+   within a second), without X nothing changes; Circle: credits and back, the app
+   is closed through the XMB (PS button); Square: five
+   presets, saved, loaded, deleted (Triangle twice), still there after a restart;
+   webMAN still answers after 5 minutes in the app;
+   Triangle: music fades out and in; still there after a restart, after unplugging and plugging in
+   (XMB), in a PS3 game and in a PS2 game. Log: `rgb=<VID:PID>`, no
+   `rgb_usb`, `rgb_pipe`, `rgb_result`, `rgb_timeout`.
+7. Install and `--remove` of the PS2 patch offline give back the previous
    ELF byte for byte (original, DualSense-patched, with MC Slots below).
 
 ## 3. Shared state
@@ -41,8 +54,13 @@ pitfall.
 | What | Who |
 |---|---|
 | sys_config service `0x8000000000001020`, id `0x1000` (device mode), `0x2000` (level, flags = device number) | VSH registers them for Sony headsets only; this plugin registers its own (newest wins) |
-| `sys_audio` state `0x826F80`: `+0x33C` levels, `+0x344` devnum -> index (`FE` unmapped), `+0x36C` mode | read only by the plugin |
-| LV2 media key table `*(TOC 0x34BE60)` = `0x407648`, syscall 620 | the plugin opens the headset's Consumer Control handles (process bound) |
+| `sys_audio` state (4.84: `0x826F80`): `+0x33C` levels, `+0x344` devnum -> index (`FE` unmapped), `+0x36C` mode | read only by the plugin |
+| VSH's audio output mute (`sdk` `0x5C306D39`) | `src/tv.c`, while a headset is connected |
+| LV2 media keys, syscall 620 | the plugin opens the headset's Consumer Control handles (process bound) |
+| LV2 USB syscalls 530..549 | `src/rgb.c`: a client of its own; the default control pipe is shared with the kernel's HID driver (counted) |
+| `/dev_hdd0/tmp/headset_rgb.bin` | written by the HeadsetRGB app only; read by the plugin and by `hsne.c` |
+| `/dev_hdd0/tmp/headset_rgb_music.wav`, `headset_rgb_music.bin` | the user's own music for the app (instead of the package's `USRDIR/music.wav`); `u32` 1 = turned off |
+| `/dev_hdd0/tmp/headset_rgb_presets.bin` | the HeadsetRGB app's own (40 records, `pad` = preset number) |
 | `boot_plugins.txt` | webftp_server, rtwifi, headset_output, mcslots, ds45pad (ds45pad last) |
 
 ### PS2 emulator (4.84 CEX ps2_netemu)
@@ -56,6 +74,7 @@ pitfall.
 | `0x5ED58` bl FUN_85684 | this project only |
 | Menu vtable `0x949A78` +0x10/+0x30/+0x38, text call `0x270CE4` | chained by MCSlots and this project (`netemu_chain.py`, section below) |
 | Menu ids | `0x40..0x5F` MCSlots, `0x60..0x6B` this project |
+| SPU2 LS `0x35150` (TV mute, FUN_126008) | the emulator's driver for Sony's headset (12BA:003x) and this project |
 
 ## Shared PS2 emulator chain (netemu_chain.py)
 
@@ -120,12 +139,71 @@ all three projects' PITFALLS.md: change it in all three together.
 
 ## 4. Past findings
 
+- USB syscall 545 (transfer status) **panics the kernel** for a transfer id
+  it does not know: only call it for the id a type 3 event has just named.
+- Syscall 540 (USB event) has no timeout and a transfer to an unplugged
+  headset never completes: lighting has its own thread, the main loop wakes
+  it with syscall 549. Never do USB transfers in the 10 ms volume loop.
+- The setup packet of syscall 543 takes its 16-bit fields in host order.
+- The Kraken V3 HyperSense has no OUT endpoint: its reports are SET_REPORT on
+  endpoint 0, 13 bytes with the id (HID descriptor), not OpenRGB's 15.
+- A colour counts as sent only when every transfer succeeded: `rgb.c` sends
+  again after a failure, on every write of the file (same content too) and
+  when the headset was away, and never breaks off a transfer
+  under way.
+- The Kraken V3 accepts a colour right after it was plugged in or reset (no
+  error) and then starts its own effect over it (log: `rgb=` sent, own effect
+  shown). Plugin and `hsne.c` send again about 1, 2, 4 and 8 s later.
+- The Kraken V3's breathing with two colours shows the first one two or three
+  times at the start. Not ours: the plugin sends once per change (log), the
+  bytes are OpenRGB's, and it is the same with the brightness report before
+  the mode or left out (tried on the headset).
+- The file's mtime has whole seconds: `rgb.c` reads it a few more times after
+  a change.
+- An app must flip every frame, also without a change: with one flip only,
+  the screen stayed black and no controller input came (looked like a hang).
+- The system draws notifications and the PS menu into the app's own display
+  buffers: the app copies the background and its finished page (buffers of
+  their own) into the next buffer before every flip, or they stay in the
+  picture.
+- A tube TV hid about 9 % at the left: 12 % margin at the sides for 480/576
+  lines (`s_margin`), 10 % above and below on every screen. Nothing may be
+  drawn outside.
+- The app's reports are ported from OpenRGB: after a change in
+  `app/source/headsets.c` compare them with OpenRGB's own controller code
+  (compiled with a stand-in `hid_write`), byte for byte.
 - An unmapped device number in a `0x2000` level record makes the
   sys_audio listener write `state[0x33A]`: only send mapped device numbers,
   never unregister a level record of an unmapped one.
 - The XMB video player makes VSH register mode 0 and leave it: the plugin
   re-registers mode 1 when `+0x36C` reads 0 (checked every poll, 50-poll
   retry guard). Cheap: one read per 10 ms.
+- App or game sound still in the headset at level 0, XMB silent: a patched
+  `/dev_flash/sys/external/libaudio.sprx` ("audio_patch" of toolbox apps,
+  15131 bytes; original 4.84: 15387). Its cellAudioPortOpen writes attr = 1
+  (OUT_SECONDARY) into every port, so the sound takes the voice chat ring,
+  which neither the level nor the mode reaches (port table `0x827028`: dev 4).
+  Games do the same (Minecraft: L 0x14 left the signal at full). The plugin
+  registers setting `0x100` = 1: secondary ports join the main mix.
+- No sys_audio mode silences the TV (modes 0..3 checked in its code). The TV
+  is muted with VSH's own export (library `sdk`, NID `0x5C306D39`, list of
+  output ports), sent again every 0.5 s while connected: VSH may take its
+  mute back when it sets the output up again. The call waits for the reply
+  (up to 3 s): it has its own thread (`src/tv.c`).
+- PS2 emulator, TV mute: do **not** use its AV mute commands (`0x1163A0`,
+  `0x116E98`): one AV command at a time, a second one panics the emulator
+  (`0x111A7C`), and the video code sends its own. Use the switch of Sony's
+  headset driver (`FUN_126008`, one store). It is cleared by a reset of the
+  game: `hsne.c` sets it with every USB transfer.
+- `ps2_netemu.elf`: text file offset = address + `0x10000`. Addresses taken
+  from file offsets are `0x10000` too high.
+- LV2 media keys are `00FF | u16 counter | u32 number`, new after every
+  replug. The number is a running one of LV2's HID layer (`0xCDD1C`), not the
+  USB device id (seen: USB 4, key 7): keys worked out from USB ids never
+  open, the wheel is dead. `headset.c` gets them from sys_config service
+  `0x13` (listener), also the ones that come and go later.
+- The app opens the USB service (530) once, not every second: open and close
+  take usbd's locks, which PS3-Wifi's dongle uses all the time.
 - Level 0 must be silent: the audio level alone keeps a floor; level 0 sets
   the device mode off.
 - Per-notch notifications were rejected by the user: one notification after

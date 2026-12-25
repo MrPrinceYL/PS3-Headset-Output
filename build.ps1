@@ -27,7 +27,7 @@ New-Item -ItemType Directory -Force -Path $obj | Out-Null
 $flags = @('-mprx','-Os','-ffunction-sections','-fdata-sections','-fno-builtin',
            '-nodefaultlibs','-std=gnu99','-Wall','-Wno-unused-parameter','-I',$include)
 $objects = @()
-foreach ($name in @('libc','util','headset','main')) {
+foreach ($name in @('libc','util','headset','rgb','tv','main')) {
     $o = Join-Path $obj "$name.o"
     Invoke-Tool $gcc ($flags + @('-c', (Join-Path $src "$name.c"), '-o', $o))
     $objects += $o

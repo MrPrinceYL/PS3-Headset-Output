@@ -1,6 +1,6 @@
 """Patch the decrypted ps2_netemu.elf of 4.84 CEX (the copy in
-/dev_flash/ps2emu/) so PS2 games also play their sound in a USB headset
-(src/hsne.c, hsne.bin):
+/dev_flash/ps2emu/) so PS2 games play their sound in a USB headset, if one is
+connected (src/hsne.c, hsne.bin):
 
   - hsne.bin goes to HSNE_BASE, the top of the zero tail of the text segment
     (the emulator's code ends at 0x2900A8; nothing refers to the tail)
@@ -27,9 +27,30 @@ MAGIC = 0x48534E4500000001            # src/hsnestart.S _start: "HSNE", layout 1
 HERE = os.path.dirname(os.path.abspath(__file__))
 HSNE = os.path.join(HERE, 'hsne.bin')
 
+# the emulator's functions hsne.c calls (NE_OPD_*): OPD, code, its first two
+# words. An emulator that differs in one of them is refused.
+USED = (
+    (0x72D058, 0x0B9848, 0xF821FF717C0802A6),   # ALLOC
+    (0x7467C8, 0x27551C, 0x908300309083002C),   # CURSOR
+    (0x748490, 0x27E4A8, 0xE922D3407C0802A6),   # TEXT_STR
+    (0x729158, 0x0855A8, 0xE92298D87C0802A6),   # USBD_SCAN
+    (0x729188, 0x085618, 0xE92298D87C0802A6),   # USBD_OPEN
+    (0x729170, 0x0855E4, 0xE92298D87C0802A6),   # USBD_CLOSE
+    (0x729140, 0x085538, 0xF821FF817C0802A6),   # USBD_CTRL
+    (0x7290F8, 0x085428, 0xE96298D87C0802A6),   # USBD_INTR
+    (0x7290E0, 0x0853DC, 0xE92298D87C0802A6),   # USBD_ISO
+    (0x73F298, 0x1ECC5C, 0x7D800026F821FF31),   # UFS_OPEN
+    (0x73F2C8, 0x1ED5CC, 0xF821FF517C0802A6),   # UFS_READ
+    (0x73F280, 0x1ECB10, 0xF821FF717C0802A6),   # UFS_CLOSE
+    (0x723920, 0x126008, 0xE9228EF8E9690000),   # TV_OFF
+)
+
 
 def install(elf, blob):
     """install or update; returns the names of the other patches in the chain"""
+    for opd, code, words in USED:
+        chain.check(elf.r64(opd) == code and elf.r64(opd + 8) == chain.TOC and elf.r64(code) == words,
+                    'not the ps2_netemu of 4.84 CEX (function %#x differs)' % code)
     return chain.install(elf, blob, HSNE_BASE)
 
 

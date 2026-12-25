@@ -4,11 +4,11 @@ CC := $(PREFIX)gcc
 OBJCOPY := $(PREFIX)objcopy
 OBJDUMP := $(PREFIX)objdump
 CFLAGS := -O2 -fno-unroll-loops -fno-peel-loops -fno-tree-vectorize -fno-align-functions -fno-align-loops -fno-align-jumps -fno-align-labels -mcpu=cell -m64 -ffreestanding -fno-builtin -nostdlib -fno-jump-tables -fno-tree-loop-distribute-patterns \
-          -fno-asynchronous-unwind-tables -fno-stack-protector -mtraceback=no -Wall -Wextra -Werror
+          -fno-asynchronous-unwind-tables -fno-stack-protector -mtraceback=no -Wall -Wextra -Werror -I../../src
 
 all: ../hsne.bin check
 
-hsne.elf: hsnestart.S hsne.c hsne.ld
+hsne.elf: hsnestart.S hsne.c hsne.ld ../../src/rgb_file.h
 	$(CC) $(CFLAGS) -T hsne.ld -Wl,--no-dynamic-linker -o $@ hsnestart.S hsne.c
 
 ../hsne.bin: hsne.elf

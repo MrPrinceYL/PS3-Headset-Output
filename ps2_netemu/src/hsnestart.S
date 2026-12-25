@@ -101,4 +101,7 @@ hs_name:
 	.asciz	"hsout"
 hs_hname:
 	.asciz	"hsvol"
+	.globl	hs_rgb_path
+hs_rgb_path:		/* RGB_FILE (rgb_file.h), without /dev_hdd0 */
+	.asciz	"/tmp/headset_rgb.bin"
 	.balign	4

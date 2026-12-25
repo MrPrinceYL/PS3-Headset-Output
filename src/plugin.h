@@ -14,8 +14,19 @@
 void headset_init(void);
 void headset_poll(void);
 void headset_shutdown(void);
+int headset_connected(void);          /* 1 = the audio service plays into one */
+
+/* rgb.c */
+void rgb_init(void);
+void rgb_tick(void);
+void rgb_shutdown(void);
+
+/* tv.c */
+void tv_init(void);
+void tv_shutdown(void);
 
 /* util.c */
+void *vsh_import(const char *library, uint32_t nid);   /* a function VSH exports or imports */
 void hs_notify(const char *msg);
 void hs_log(const char *stage);
 void hs_log_hex(const char *stage, uint32_t value);

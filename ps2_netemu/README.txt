@@ -3,11 +3,15 @@ PS3 Headset Output in PS2 games - installer for the PS2 emulator (ps2_netemu)
 
 PS2 games run in the PS3's own PS2 emulator, where the headset_output plugin
 does not run. This installer patches the emulator on your PS3 so a USB
-headset also plays the game's sound (the TV keeps its sound):
+headset plays the game's sound:
 
+- the TV is silent while the headset is connected; unplug it and the sound
+  is back on the TV, plug it in again and it is back in the headset
 - the headset's volume wheel changes the level, one step per notch
 - the PS menu of the game gets "Headset Volume" (Off, 1..10, 5 at start)
   while a headset is connected
+- the lighting saved in the HeadsetRGB app (X, or a loaded preset) stays
+  on in PS2 games (read when the game starts)
 
 Supported: USB headsets with a standard USB audio speaker (UAC1, 48 kHz,
 16 bit, as nearly all USB headsets). The wheel is read in the report format
@@ -17,8 +21,10 @@ entry.
 The installer takes the emulator from your PS3, patches it, signs it again,
 checks the result, keeps the previous file on the PS3
 (/dev_hdd0/plugins/ps2_netemu_before_headset.self) and puts the new one
-back. Nothing else on the PS3 is changed. Supported: 4.84 Rebug REX (CEX)
-with Cobra. On any other firmware it stops without changing anything.
+back. Nothing else on the PS3 is changed. Supported: the PS2 emulator of
+4.84 CEX (tested on 4.84 Rebug REX with Cobra). The file on the PS3 is
+checked first: if it is a different one, the installer stops without
+changing anything.
 
 
 REQUIREMENTS

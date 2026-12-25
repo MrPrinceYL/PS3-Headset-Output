@@ -30,7 +30,7 @@ static int plausible(uint32_t a)
 	return a >= ADDR_MIN && a < ADDR_MAX;
 }
 
-static void *vsh_import(const char *library, uint32_t nid)
+void *vsh_import(const char *library, uint32_t nid)
 {
 	uint32_t table = *(volatile uint32_t *)0x1008C;
 	int guard, i;

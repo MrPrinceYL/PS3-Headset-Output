@@ -29,10 +29,15 @@ static void hsout_thread(uint64_t arg)
 	hs_log_reset();
 	hs_log("start");
 	headset_init();
+	rgb_init();
+	tv_init();
 	while (s_running) {
 		sys_timer_usleep(HSOUT_POLL_MS * 1000);
 		headset_poll();
+		rgb_tick();
 	}
+	tv_shutdown();
+	rgb_shutdown();
 	headset_shutdown();
 	hs_log("stop");
 	sys_ppu_thread_exit(0);

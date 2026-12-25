@@ -1,10 +1,12 @@
 # CLAUDE.md
 
 PS3-Headset-Output: a VSH plugin for PS3 CFW that sends all system audio
-(XMB, games, videos, apps) to a USB headset and reads the headset's volume
-wheel. Independent of PS3-Dualsense (`E:\PS3-Dualsense`, controllers only):
-no shared code, no shared files on the console. Optional PS2 emulator
-patch in `ps2_netemu/`. A third project, PS3-PS2NetEMU-MCSlots
+(XMB, games, videos, apps) to a USB headset, silences the TV while it is
+connected and reads the headset's volume wheel. No addresses of one firmware
+in the plugin: it is meant for other CFW versions too (tested: 4.84 only). Independent of PS3-Dualsense (`E:\PS3-Dualsense`, controllers only):
+no shared code, no shared files on the console. The headset's lighting is set
+in the HeadsetRGB app (`app/`, headset part of OpenRGB). Optional PS2
+emulator patch in `ps2_netemu/`. A third project, PS3-PS2NetEMU-MCSlots
 (`E:\PS3-PS2NetEMU-MCSlots`, "Assign Slots"), patches the same emulator.
 
 ## Read first
@@ -37,7 +39,7 @@ of what each project uses in the XMB and in the emulator, past findings.
   `/dev_hdd0/boot_plugins.txt` before mcslots and ds45pad (keep ds45pad
   last; edit only our line, never rewrite the file; back it up first).
 - Log: `/dev_hdd0/tmp/headset_output.log` (`all_audio=0`, `volume`,
-  `keys=<VID:PID>` on a good boot).
+  `keys=<VID:PID>`, `tv_off=0` on a good boot with the headset plugged in).
 - Test headset: Razer Kraken V3 HyperSense, USB `1532:0533`. It must be the
   output device in Settings > Accessory Settings > Audio Device Settings.
 - Deploy: back up the file on the console, upload over FTP, read it back,
@@ -54,16 +56,45 @@ CELL_SDK='E:\PS3-Dualsense\sdk\cell\cell' powershell -NoProfile -ExecutionPolicy
 wsl.exe -d Ubuntu -u root -- bash -lc "cd /mnt/e/PS3-Headset-Output/obj && /usr/local/ps3dev/bin/make_sprx headset_output.prx headset_output.sprx --pad"
 ```
 
+```
+# app (WSL): app/HeadsetRGB.pkg; install it as a PKG, never replace only EBOOT.BIN
+wsl.exe -d Ubuntu -u root -- bash -lc 'export PS3DEV=/usr/local/ps3dev PSL1GHT=/usr/local/ps3dev; cd /mnt/e/PS3-Headset-Output/app && make pkg'
+```
+
+## Lighting (app/, src/rgb.c, hsne.c)
+
+- `src/rgb_file.h`: 8 records of 512 bytes by VID/PID in
+  `/dev_hdd0/tmp/headset_rgb.bin`: the app's settings and the finished HID
+  reports. Only the app knows protocols (`app/source/headsets.c`); a new
+  headset needs a table entry and a builder there, nothing else.
+- App: X applies and saves, nothing is written before; Square: 5 presets per
+  headset in the app's own `/dev_hdd0/tmp/headset_rgb_presets.bin` (loading one
+  writes the settings file, so the plugin and the emulator need no change).
+  Canvas 1280x720, 960x720 on a 4:3 screen: check every screen in both.
+- App's look and sounds (design of mr-prince.com): sources in `app/art/`;
+  `app/tools/make_*.py` make `source/font.dat`, `art.dat`, `sounds.dat` and
+  `ICON0.PNG` from them. The music thread also mixes the key sounds.
+- Plugin: USB syscalls, event numbers and their traps at the top of
+  `src/rgb.c`.
+- Emulator: file read once, in the first headset's probe; reports sent on
+  the control pipe after the stream has started (`hs_rgb_*`).
+
 ## How it works (4.84 CEX; full notes at the top of src/headset.c)
 
 - `sys_audio.sprx` (VSH process, text `0x770000`, TOC `0x82B660`): state
   `*(0x826684)` = `0x826F80`. Fields: `+0x33C+idx` level L (0..100, 50 =
   unity, main mix gain 0.8 L - 40 dB), `+0x344+devnum` device number ->
   index (`FE` = unmapped), `+0x36C` device mode (0 off).
+  The plugin finds the state without these addresses (`aud_find`: the
+  listener's unique code, its OPD's TOC, the TOC slot) and refuses another
+  layout. `+0x344` has 32 entries; one < 4 = a headset is plugged in
+  (`headset_connected`).
 - Config listener `FUN_777194`: setting `0x1000` = mode, `0x2000` = level
   (record `+0x18` value, `+0x19` device number). An unmapped device number
   writes `state[0x33A]`: only send mapped ones, never unregister a level
-  record of an unmapped device number.
+  record of an unmapped device number. `0x100` = 1 (state `+6`): ports with
+  the attribute OUT_SECONDARY join the main mix instead of the chat ring
+  (needed with a patched libaudio, PITFALLS).
 - Syscalls: 516 `sys_config_open(queue, &cfg)`, 521 `register_service(cfg,
   0x8000000000001020, id, 1, record, 0x40, &handle)`, 522 `unregister`.
   The newest registration wins; VSH does unregister, then register.
@@ -78,6 +109,13 @@ wsl.exe -d Ubuntu -u root -- bash -lc "cd /mnt/e/PS3-Headset-Output/obj && /usr/
   cmd 0 info, 1 open (key -> handle, starts the HID reads), 2 close, 3 read
   (`{handle, max}` -> count, u16 usages; released keys are reported once).
   Only the opening process can read. Nothing else on the system uses 620.
+  Key = `00FF | u16 counter | u32 HID device number` (a running number, not
+  the USB id). LV2 announces each device as service `0x13` of sys_config with
+  the key as the id: the plugin listens (syscall 519, type 1 = every change;
+  events on the queue, `data2` = event id for syscall 518).
+- TV mute (`src/tv.c`): VSH export, library `sdk`, NID `0x5C306D39` (4.84:
+  `0x5E14AC`), `(list, count)`, 5 bytes per output: `[0]` port (0x00 HDMI, 0x10
+  AV multi, 0x20/0x21 optical), `[4]` 1 = muted. Sent again every 0.5 s.
 
 ## PS2 emulator part (ps2_netemu/)
 
@@ -96,6 +134,12 @@ wsl.exe -d Ubuntu -u root -- bash -lc "cd /mnt/e/PS3-Headset-Output/obj && /usr/
   its address at `0x31753F8` (.bss, zeroed at start; Cobra's payload_vars
   at `0x3174478` reach about +0x828, PS3-Dualsense's nex state is
   `0x3175400..0x3175478`).
+- TV mute: `FUN_126008(1)` (OPD `0x723920`) sets SPU2 LS `0x35150`: the SPE
+  gives the audio hardware a cleared 4 KiB buffer (EA `0x800004000`)
+  instead of the game's sound. Made for Sony's headset (driver `FUN_CB984`,
+  its wish: u8 `0x2456A74`). Set with every USB transfer, put back on
+  detach. Every emulator function used is checked by the installer (`USED` in
+  `hs_netemu_patch.py`: keep it equal to the `NE_OPD_*` list).
 - Installer `make_hs_netemu.py`: patches the live emulator as it is
   (original, or with the PS3-Dualsense and/or MC Slots patches), refuses an
   old PS3-Dualsense build with its own headset driver (patch H, `0x5ED58`

@@ -2,9 +2,12 @@
  * 4.84 CEX by ../hs_netemu_patch.py at HSNE_BASE, the top of the zero tail of
  * the emulator's text segment).
  *
- * The game's sound also in a USB audio headset (UAC1 speaker, 48 kHz 16-bit),
- * the TV output unchanged; the headset's volume wheel and a PS menu entry
- * "Headset Volume" (Off, 1..10) set its level.
+ * The game's sound in a USB audio headset (UAC1 speaker, 48 kHz 16-bit)
+ * instead of the TV, and on the TV again once the headset is unplugged; the
+ * headset's volume wheel and a PS menu entry "Headset Volume" (Off, 1..10)
+ * set its level. The headset's lighting as set
+ * in the HeadsetRGB app: the emulator enumerates the USB devices anew, so
+ * the reports of the settings file (../../src/rgb_file.h) are sent again.
  *
  * Hooks (hsnestart.S, all chained to what was there before, so this works on
  * the original emulator and on top of other patches of the same sites, such
@@ -25,6 +28,8 @@ typedef unsigned int u32;
 typedef unsigned long long u64;
 typedef signed int s32;
 typedef signed short s16;
+
+#include "rgb_file.h"
 
 typedef long (*fn1)(u64);
 typedef long (*fn2)(u64, u64);
@@ -56,6 +61,11 @@ typedef long (*fn5)(u64, u64, u64, u64, u64);
 #define NE_OPD_USBD_CTRL   0x729140ULL /* FUN_85538(pipe, request, buf, cb(result, count, arg), arg) */
 #define NE_OPD_USBD_INTR   0x7290F8ULL /* FUN_85428(pipe, buf, len, cb(result, count, arg), arg) */
 #define NE_OPD_USBD_ISO    0x7290E0ULL /* FUN_853DC(pipe, request, cb(status, request, arg), arg); data memcpy'd */
+#define NE_OPD_UFS_OPEN    0x73F298ULL /* FUN_1ECC5C(0, path) -> fd; the hard disk's root */
+#define NE_OPD_UFS_READ    0x73F2C8ULL /* FUN_1ED5CC(fd, offset, buf, size) -> bytes */
+#define NE_OPD_UFS_CLOSE   0x73F280ULL /* FUN_1ECB10(fd) */
+#define NE_OPD_TV_OFF      0x723920ULL /* FUN_126008(1): the TV and optical output get silence */
+#define NE_TV_OFF          0x2456A74ULL /* u8: what the emulator's own headset driver wants there */
 #define GA_BASE            0x4009C000ULL /* SPE 1 (spu_spu2) LS + 0x1C000: struct k at + 0x500 k */
 #define GA_IDX             0x4009D400ULL /* +1 per finished buffer: (w-1)&3 .. (w-3)&3 complete */
 
@@ -79,7 +89,11 @@ typedef long (*fn5)(u64, u64, u64, u64, u64);
 #define HS_PKTMAX          192           /* 48 stereo frames */
 #define HS_WHEEL_ID        0x52          /* HID report: 52 01 louder, 52 02 quieter, 52 00 released (Kraken V3) */
 
-extern char hs_next_opd[], hs_opd_ctl[], hs_opd_iso[], hs_opd_hid[];
+#define HS_RGB_AGAIN       1024          /* lighting again at 128, 256, 512, 1024 requests of
+                                          * 8 ms: a headset just reset accepts it, then starts
+                                          * its own effect */
+
+extern char hs_rgb_path[], hs_next_opd[], hs_opd_ctl[], hs_opd_iso[], hs_opd_hid[];
 
 struct hsu {                     /* the speaker, from the descriptors */
 	u64 i0, epd;                 /* usbd's interface (alt 0) and endpoint descriptors */
@@ -117,6 +131,10 @@ struct hs {
 	u32 level, cursor;           /* menu: 0 main list, 3 levels; the entry's index */
 	u32 saved[1 + MENU_MAX];     /* main list: count, items */
 	char label[32];
+	u32 rgb_rec, rgb_left, rgb_off;      /* lighting: record (+ 1), reports to send */
+	u32 rgb_busy, rgb_n;                 /* one under way; requests since the start */
+	struct rgb_rec rgb[RGB_RECS];        /* the settings file, read once */
+	u8 rgb_buf[RGB_REPORT_MAX];
 	s16 ring[2 * HS_RING];
 	u8 buf[HS_REQS][HS_PKTS * HS_PKTMAX];
 };
@@ -466,6 +484,25 @@ static void hs_fill(struct hs *h, u32 k)
 	}
 }
 
+/* The emulator's own switch, made for Sony's wireless headset (USB 12BA:003x,
+ * FUN_CB984): the SPU2 SPE reads it for every buffer (LS 0x35150) and hands
+ * the audio hardware the game's sound (0) or a buffer of silence (1; EA
+ * 0x800004000, cleared at start, written by nobody). What the SPE leaves for
+ * us does not change. One store, so any thread may do it. */
+static void hs_tv(int off)
+{
+	CALL1(NE_OPD_TV_OFF, off ? 1 : *(volatile u8 *)NE_TV_OFF);
+}
+
+/* a request is not under way any more; without any the headset is silent */
+static void hs_drop(struct hs *h)
+{
+	if (--h->slots <= 0)
+		hs_tv(0);
+}
+
+static void hs_rgb_start(struct hs *h);
+
 static long hs_submit(struct hs *h, u32 k)
 {
 	struct hsreq *q = &h->q[k];
@@ -488,13 +525,20 @@ void hs_iso_cb(long status, u64 res, u64 arg)
 		return;
 	if ((s32)status) {
 		if (++h->run[k] >= 8) {      /* this request keeps failing: let it go */
-			h->slots--;
+			hs_drop(h);
 			return;
 		}
 	} else
 		h->run[k] = 0;
+	if (h->ga)
+		hs_tv(1);                    /* each time: a reset of the game clears it */
 	if (hs_submit(h, k))
-		h->slots--;
+		hs_drop(h);
+	if (h->rgb_n < HS_RGB_AGAIN) {
+		h->rgb_n++;
+		if (h->rgb_n >= 128 && !(h->rgb_n & (h->rgb_n - 1)) && !h->rgb_busy)
+			hs_rgb_start(h);
+	}
 }
 
 static long hs_ctl(struct hs *h, u32 rt, u32 r, u32 val, u32 idx, u32 len, u64 buf)
@@ -508,7 +552,60 @@ static long hs_ctl(struct hs *h, u32 rt, u32 r, u32 val, u32 idx, u32 len, u64 b
 	return CALL5(NE_OPD_USBD_CTRL, h->ctl, (u64)&h->c, buf, ADDR(hs_opd_ctl), h->gen);
 }
 
-/* step 0 SET_INTERFACE (speaker alt), 1 SET_CUR 48000 on its endpoint, 2 stream */
+/* ---- lighting ----------------------------------------------------------- */
+
+/* the settings file, once, in the first headset's probe (thread context) */
+static void hs_rgb_load(struct hs *h)
+{
+	long fd = CALL2(NE_OPD_UFS_OPEN, 0, ADDR(hs_rgb_path));
+
+	if ((s32)fd < 0)
+		return;
+	if ((s32)CALL4(NE_OPD_UFS_READ, fd, 0, (u64)h->rgb, RGB_FILE_SIZE) != RGB_FILE_SIZE)
+		zero((volatile u8 *)h->rgb, sizeof h->rgb);
+	CALL1(NE_OPD_UFS_CLOSE, fd);
+}
+
+/* the record of this device (VID/PID from its device descriptor) */
+static void hs_rgb_find(struct hs *h, u64 dev)
+{
+	const volatile u8 *d = (const volatile u8 *)CALL3(NE_OPD_USBD_SCAN, dev, 0, 1);
+	u32 i;
+
+	h->rgb_rec = 0;
+	for (i = 0; d && d[0] >= 18 && i < RGB_RECS; i++)
+		if (h->rgb[i].magic == RGB_MAGIC && h->rgb[i].vid == ule16(d + 8) &&
+		    h->rgb[i].pid == ule16(d + 10))
+			h->rgb_rec = i + 1;
+}
+
+/* the next report, one after the other; a refused one ends it */
+static void hs_rgb_next(struct hs *h)
+{
+	const struct rgb_rec *r;
+	u32 val;
+	int n;
+
+	if (!h->rgb_left)
+		return;
+	h->rgb_left--;
+	r = &h->rgb[h->rgb_rec - 1];
+	n = rgb_report(r, &h->rgb_off, h->rgb_buf, &val);
+	if (n <= 0 || hs_ctl(h, 0x21, 0x09, val, r->itf, (u32)n, (u64)h->rgb_buf))
+		h->rgb_left = 0;
+	else
+		h->rgb_busy = 1;
+}
+
+static void hs_rgb_start(struct hs *h)
+{
+	h->rgb_off = 0;
+	h->rgb_left = h->rgb_rec ? h->rgb[h->rgb_rec - 1].count : 0;
+	hs_rgb_next(h);
+}
+
+/* step 0 SET_INTERFACE (speaker alt), 1 SET_CUR 48000 on its endpoint, 2 stream,
+ * then the lighting's reports */
 static void hs_next(struct hs *h)
 {
 	long r = 0;
@@ -532,6 +629,8 @@ static void hs_next(struct hs *h)
 		}
 		if (!h->slots)
 			h->alive = 0;
+		h->rgb_busy = h->rgb_n = 0;
+		hs_rgb_start(h);
 		return;
 	}
 	if (r)
@@ -543,8 +642,13 @@ void hs_ctl_cb(long result, long count, u64 arg)
 	struct hs *h = hs_get();
 
 	(void)count;
-	if (!h || !h->alive || arg != h->gen || h->step >= 2)
+	if (!h || !h->alive || arg != h->gen)
 		return;
+	if (h->step >= 2) {
+		h->rgb_busy = 0;
+		hs_rgb_next(h);
+		return;
+	}
 	if ((s32)result && h->step == 0) {
 		h->alive = 0;                /* no speaker alt: nothing to stream */
 		return;
@@ -661,12 +765,14 @@ long hs_probe(u64 dev, u64 out)
 			return -1;
 		zero((volatile u8 *)q, sizeof(struct hs));
 		((struct hs *)q)->vol = HS_LEVEL_DEF + 1;
+		hs_rgb_load((struct hs *)q);
 		sync();
 		cas64((volatile u64 *)HS_PTR, 0, q);
 		h = hs_get();
 	}
 	for (i = 0; i < sizeof(u) / 4; i++)
 		((u32 *)&h->u)[i] = ((u32 *)&u)[i];
+	hs_rgb_find(h, dev);
 	h->pdev = (u32)dev;
 	h->as_pend = 1;
 	*(volatile u64 *)out = u.i0;
@@ -706,6 +812,8 @@ long hs_detach(u64 dev)
 	struct hs *h = hs_get();
 
 	if (h && (u32)dev == h->pdev) {
+		if (h->alive)
+			hs_tv(0);
 		h->alive = 0;
 		h->gen++;                    /* completions still in flight are stale */
 		h->hid_on = 0;
