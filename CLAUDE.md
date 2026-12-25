@@ -3,7 +3,7 @@
 PS3-Headset-Output: a VSH plugin for PS3 CFW that sends all system audio
 (XMB, games, videos, apps) to a USB headset, silences the TV while it is
 connected and reads the headset's volume wheel. No addresses of one firmware
-in the plugin: it is meant for other CFW versions too (tested: 4.84 only). Independent of PS3-Dualsense (`E:\PS3-Dualsense`, controllers only):
+in the plugin: it is meant for other CFW versions too (tested: 4.84 only; 4.93: `sys_audio.sprx` is byte-identical). Independent of PS3-Dualsense (`E:\PS3-Dualsense`, controllers only):
 no shared code, no shared files on the console. The headset's lighting is set
 in the HeadsetRGB app (`app/`, headset part of OpenRGB). Optional PS2
 emulator patch in `ps2_netemu/`. A third project, PS3-PS2NetEMU-MCSlots

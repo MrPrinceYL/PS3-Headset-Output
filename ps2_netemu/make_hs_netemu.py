@@ -15,11 +15,11 @@ PS3-PS2NetEMU-MCSlots v1.0.0) still need the old order, see README.txt.
 Needs webMAN MOD on the PS3 (FTP server and /dev_blind). scetool and the PS3
 keys cannot be shipped with this project: on Windows, without --scetool, they
 are fetched once into scetool/ next to this script from aldostools' public
-GitHub repositories (scetool.exe and zlib1.dll from webMAN-MOD, the key files
+GitHub repositories (scetool.exe, zlib1.dll and the keys from webMAN-MOD, the rest
 from Mamba), each checked against a fixed hash. Offline, from a copy of the
 file: --in ps2_netemu.self --out ps2_netemu_hs.self (no upload).
 
-Only the emulator of 4.84 CEX is patched (checked by its layout and by
+Only the emulator of a Cobra firmware 4.84 to 4.93 CEX is patched (checked by its layout and by
 every word the patch changes): on any other file the script stops and
 changes nothing."""
 import argparse
@@ -37,19 +37,18 @@ import hs_netemu_patch  # noqa: E402
 
 LIVE = '/dev_blind/ps2emu/ps2_netemu.self'
 BACKUP = '/dev_hdd0/plugins/ps2_netemu_before_headset.self'   # the file before the last run
-SIGN = ['--sce-type=SELF', '--compress-data=TRUE', '--skip-sections=TRUE', '--key-revision=0',
-        '--self-type=LV2', '--self-auth-id=1020000401000001', '--self-vendor-id=02000003',
-        '--self-app-version=0004007800000000', '--self-fw-version=0004007800000000',
-        '--self-cap-flags=00000000000000000000000000000000000000000000007B0000000100000000']
+# key, version and flags: those of the emulator that is patched (--template)
+SIGN = ['--sce-type=SELF', '--compress-data=TRUE', '--skip-sections=TRUE', '--self-type=LV2']
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RAW = 'https://raw.githubusercontent.com/aldostools/'
 WEBMAN = RAW + 'webMAN-MOD/d61ff32c946ff664fd7487d32489f6934ce98698/_Projects_/VshFpsCounter/vendor/scetool/'
 MAMBA = RAW + 'Mamba/edf0acb79344a33230f2bf7b83d0f9fd467b4aee/PS2_EMU/ps2emu_stage1_file/data/'
+KEYS = RAW + 'webMAN-MOD/45025987231248e4939a9f00ef851aa4aa0a5345/data/keys'  # up to 4.93
 TOOLS = [  # local path in scetool/, url, git blob SHA-1
     ('scetool.exe', WEBMAN + 'scetool.exe', '19a9848538b67224b5fd158d9e5df7a5b3530d32'),
     ('zlib1.dll', WEBMAN + 'zlib1.dll', '869b00d4a574faa6b7fe68967657bdacc1ed838a'),
-    ('data/keys', MAMBA + 'keys', '045c7262738fa2ca800451e9844ef7ca252a4527'),
+    ('data/keys', KEYS, '70d1926bc4d69c243604607e9c2145a973082c31'),
     ('data/ldr_curves', MAMBA + 'ldr_curves', '602292a4694f56dcc9f9d6f078327955d1b60abd'),
     ('data/vsh_curves', MAMBA + 'vsh_curves', '8eea7364576bc9671c2aec2542874b5ff70804fb'),
     ('data/curves', MAMBA + 'curves', '602292a4694f56dcc9f9d6f078327955d1b60abd'),
@@ -124,7 +123,7 @@ def build(exe, src_self, out_self, work, remove):
     open(patched, 'wb').write(e.b)
     if os.path.exists(out_self):
         os.remove(out_self)
-    scetool(exe, *SIGN, '--encrypt', patched, out_self)
+    scetool(exe, '--template', src_self, *SIGN, '--encrypt', patched, out_self)
     check = os.path.join(work, 'check.elf')
     decrypt(exe, out_self, check)
     if sha1(check) != sha1(patched):

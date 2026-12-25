@@ -67,9 +67,9 @@ pitfall.
 
 | What | Who |
 |---|---|
-| Text `0x4800..0x7E00` | PS3-Dualsense |
+| Text `0x4820..0x7E00` | PS3-Dualsense |
 | Zero tail `0x2900AC..0x2FF940` | `0x2D0000..0x2E0000` PS3-Dualsense (nex, from v3.2.0), `0x2E0000..0x2F0000` PS3-PS2NetEMU-MCSlots, `0x2F0000..0x2FF940` this project |
-| Pad type struct (TOC `-0x5B80` → copy at `0x4800`) and its five fixed-offset reads `0xBC7C8`, `0xBCDF8`, `0xBCFB4`, `0xBD400` (LED +0xB4 → +0xE4), `0xBD0E4` (port order +0xD0 → +0x100) | PS3-Dualsense |
+| Pad type struct (TOC `-0x5B80` → copy at `0x4820`) and its five fixed-offset reads `0xBC7C8`, `0xBCDF8`, `0xBCFB4`, `0xBD400` (LED +0xB4 → +0xE4), `0xBD0E4` (port order +0xD0 → +0x100) | PS3-Dualsense |
 | `0x31753F0` / `0x31753F8` / `0x3175400..0x3175478` | MCSlots / this project (`struct hs`) / PS3-Dualsense nex |
 | `0x5ED58` bl FUN_85684 | this project only |
 | Menu vtable `0x949A78` +0x10/+0x30/+0x38, text call `0x270CE4` | chained by MCSlots and this project (`netemu_chain.py`, section below) |
@@ -84,6 +84,14 @@ PS3-Dualsense v3.1.10, MC Slots v1.1.0 and Headset v1.1.0 they can be
 installed, updated and removed in any order. This section is the same in
 all three projects' PITFALLS.md: change it in all three together.
 
+- Firmwares: Sony's emulator is the same from 4.84 to 4.93 CEX. Rebug 4.84 REX
+  ships it with a text segment longer by 0x70000 (the zero tail). Every other
+  Cobra firmware keeps Sony's size: `Elf()` extends it the same way
+  (`extend_text`), so the links and the released versions see one layout. The
+  signature takes key, version and flags from the emulator on the PS3
+  (scetool `--template`; keys up to 4.93). Cobra's own code differs: in
+  Evilnat 4.93 it ends at `0x4807` and it also changes `0x1EEEF0..0x1EF178`
+  and `0x26E300`. An emulator without Cobra is refused (.bss too small).
 - `ps2_netemu/netemu_chain.py` is byte-identical in all three repos
   (`CHAIN_VERSION`). Change it only in all three at once and release all
   three. Each project is also updated on its own, so a new version must keep
@@ -130,7 +138,8 @@ all three projects' PITFALLS.md: change it in all three together.
   | MC Slots or Headset v1.0.0 | same header: the new installers keep, update and remove them at any position. Their own old installers only work while they are on top (installed last), and the menu order is the chain order until both are v1.1.0 |
 
 - Offline test before every release that touches this (decrypted original
-  `E:\PS3-Dualsense\re\netemu\ps2_netemu.elf`, never committed): all 6
+  `E:\PS3-Dualsense\re\netemu\ps2_netemu.elf` and Evilnat 4.93's in
+  `E:\PS3-fw\evil`, never committed): all 6
   install orders, removal of each link at every position back to
   byte-identical, update in the middle equal to a fresh install on top,
   PS3-Dualsense reinstall and `--restore` keeping the links, v1.0.0 blobs in

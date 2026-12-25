@@ -30,9 +30,9 @@ parts, and only the first one is required:
 > [!CAUTION]
 > Tested on **one** setup: CECH-2004B, 4.84 Rebug REX (CEX), Cobra 8.1,
 > webMAN MOD, Razer Kraken V3 HyperSense (USB). The plugin contains no
-> addresses of one firmware, so it is made for other CFW versions too, but
-> nobody has tested them yet. A part that does not find what it needs switches
-> itself off and says so in the log. Use it at your own risk and keep a
+> addresses of one firmware. For 4.93 CEX what it needs was checked in the
+> firmware file on a PC, but nobody has run it there yet. A part that does not
+> find what it needs switches itself off and says so in the log. Use it at your own risk and keep a
 > [recovery USB stick](#the-ps3-no-longer-starts) ready.
 
 ## Features
@@ -142,7 +142,8 @@ game's sound plays in the headset instead of the TV, the wheel changes the
 level, and the PS menu of the game gets **Headset Volume** (Off, 1..10).
 Unplug the headset and the sound is back on the TV.
 
-The installer needs the PS2 emulator of 4.84 CEX. It checks the file on your
+The installer needs the PS2 emulator of a Cobra firmware from 4.84 to 4.93
+(tested on the PS3 with 4.84 Rebug REX, on a PC with Evilnat 4.93). It checks the file on your
 PS3 first and changes nothing if it is a different one.
 
 1. Install [Python 3](https://www.python.org/downloads/) on the PC (free).
@@ -174,8 +175,8 @@ update it to its latest release and run its installer again.
 > scetool and the PS3 keys may not be redistributed, so they are not in the
 > download. The installer fetches them once from aldostools' public
 > repositories ([webMAN-MOD](https://github.com/aldostools/webMAN-MOD):
-> `scetool.exe`, `zlib1.dll`; [Mamba](https://github.com/aldostools/Mamba):
-> key files) and checks each file against a fixed hash. Sony's emulator itself
+> `scetool.exe`, `zlib1.dll`, keys; [Mamba](https://github.com/aldostools/Mamba):
+> other key files) and checks each file against a fixed hash. Sony's emulator itself
 > is never downloaded or shipped: the one on your PS3 is patched.
 
 ### Updating
