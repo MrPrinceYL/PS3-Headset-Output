@@ -10,3 +10,4 @@ ps2_netemu/scetool/
 __pycache__/
 *.pkg
 app/build/
+app/egg/

@@ -74,6 +74,11 @@ wsl.exe -d Ubuntu -u root -- bash -lc 'export PS3DEV=/usr/local/ps3dev PSL1GHT=/
 - App's look and sounds (design of mr-prince.com): sources in `app/art/`;
   `app/tools/make_*.py` make `source/font.dat`, `art.dat`, `sounds.dat` and
   `ICON0.PNG` from them. The music thread also mixes the key sounds.
+- Konami code (up up down down left right left right X Circle): the two modes of
+  mr-prince.com (`egg_*` in the app). Their pictures and music are not free:
+  `app/egg/` (gitignored, made by `tools/make_egg.py`) goes only into
+  `make pkg EGG=1` for the user's own console, never into a commit or release.
+  Without the files the modes have their colours and text only.
 - Plugin: USB syscalls, event numbers and their traps at the top of
   `src/rgb.c`.
 - Emulator: file read once, in the first headset's probe; reports sent on

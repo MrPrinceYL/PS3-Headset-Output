@@ -160,6 +160,9 @@ all three projects' PITFALLS.md: change it in all three together.
   the mode or left out (tried on the headset).
 - The file's mtime has whole seconds: `rgb.c` reads it a few more times after
   a change.
+- ppu_rules copies `PKGFILES` into `app/build/pkg` and never deletes there: files
+  taken out stayed in the next package. `make pkg` empties it first. Before a
+  release check that the PKG has about 3 MB and no `USRDIR/egg`.
 - An app must flip every frame, also without a change: with one flip only,
   the screen stayed black and no controller input came (looked like a hang).
 - The system draws notifications and the PS menu into the app's own display

@@ -31,7 +31,7 @@ for size in (36, 48, 24):                # its pixels are 3, 4 and 2 of ours
     print('size %d: next at %d' % (size, len(out)))
 
 # the icons, drawn four times as large: cross, square, triangle, circle,
-# left/right, L1, R1 (the numbers of the ICON_ strings in ui.c)
+# left/right, L1, R1, L2, R2 (the numbers of the ICON_ strings in ui.c)
 W, H, Z = 34, 33, 4
 
 
@@ -56,10 +56,10 @@ def icon(n):
         s.polygon((24, 68, 58, 44, 58, 92), fill=255)
         s.polygon((112, 68, 78, 44, 78, 92), fill=255)
     else:
-        s.text((68, 68), 'LR'[n - 5] + '1', font=ImageFont.truetype(TTF, 84),
+        s.text((68, 68), ('L1', 'R1', 'L2', 'R2')[n - 5], font=ImageFont.truetype(TTF, 84),
                fill=255, anchor='mm', stroke_width=2)
     return b''.join(i.resize((W, H), Image.LANCZOS).tobytes() for i in (plate, sign))
 
 
-out += struct.pack('>HH', W, H) + b''.join(icon(n) for n in range(7))
+out += struct.pack('>HH', W, H) + b''.join(icon(n) for n in range(9))
 open(os.path.join(HERE, '..', 'source', 'font.dat'), 'wb').write(out)
