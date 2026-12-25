@@ -26,7 +26,7 @@ struct ui {
 	int credits;                     /* 1: shown over everything */
 	int menu;                        /* the preset list: line selected, -1 = closed */
 	int confirm;                     /* the key pressed once on a used preset, or 0 */
-	int done;                        /* the key that just saved or deleted it, or 0 */
+	int done;                        /* the key that just applied, saved or deleted it, or 0 */
 	const struct rgb_rec *preset[PRESETS];   /* NULL: empty */
 	const char *error;
 };

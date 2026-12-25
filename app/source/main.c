@@ -208,9 +208,12 @@ static int preset_key(int key)
 	} else if (key == KEY_CROSS) {
 		if (!s_ui.preset[n])
 			return -1;
-		ui_headset(&s_ui, s_ui.headset, s_ui.preset[n]);   /* closes the list */
+		ui_headset(&s_ui, s_ui.headset, s_ui.preset[n]);
+		s_ui.menu = n;               /* the list stays open */
 		s_ui.rec.pad = 0;
 		apply();
+		if (!s_ui.error)
+			s_ui.done = key;
 		return 1;
 	} else if (key == KEY_SQUARE) {
 		if (s_ui.preset[n] && !again) {

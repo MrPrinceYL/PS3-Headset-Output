@@ -383,6 +383,7 @@ static void draw_presets(const struct ui *u)
 		     "In use. Press " SQUARE " again to replace it.");
 	else if (u->done) {
 		snprintf(s, sizeof(s), u->done == KEY_TRIANGLE ? "Preset %d deleted." :
+		         u->done == KEY_CROSS ? "Preset %d applied and saved." :
 		         "Your settings are now preset %d.", u->menu + 1);
 		text(LEFT, MESSAGE, NORMAL, ACCENT, s);
 	}
