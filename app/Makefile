@@ -28,7 +28,7 @@ export OFILES   := main.o ui.o music.o headsets.o font.o
 export INCLUDE  := -I$(CURDIR)/source -I$(CURDIR)/../src $(LIBPSL1GHT_INC)
 export LIBPATHS := $(LIBPSL1GHT_LIB)
 
-.PHONY: $(BUILD) clean pkg egg
+.PHONY: $(BUILD) clean pkg clean_pkg
 
 $(BUILD):
 	@[ -d $@ ] || mkdir -p $@
@@ -37,12 +37,10 @@ $(BUILD):
 clean:
 	@rm -fr $(BUILD) $(OUTPUT).elf $(OUTPUT).self $(OUTPUT)*.pkg
 
-# EGG=1: with the pictures and music of tools/make_egg.py, never for a release
-pkg: $(BUILD) $(PKGFILES)/USRDIR/music.wav egg $(OUTPUT).pkg
+pkg: $(BUILD) $(PKGFILES)/USRDIR/music.wav clean_pkg $(OUTPUT).pkg
 
-egg:
-	@rm -rf $(PKGFILES)/USRDIR/egg $(BUILD)/pkg $(OUTPUT).pkg   # ppu_rules only adds to build/pkg
-	$(if $(EGG),cp -r $(CURDIR)/egg $(PKGFILES)/USRDIR/egg)
+clean_pkg:                       # ppu_rules only adds to build/pkg
+	@rm -rf $(BUILD)/pkg $(OUTPUT).pkg
 
 $(PKGFILES)/USRDIR/music.wav: music.wav
 	@mkdir -p $(dir $@)

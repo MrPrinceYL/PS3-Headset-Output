@@ -263,135 +263,6 @@ static u32 s_star_off[4], s_star_w, s_star_h, s_star_pitch;   /* see stars_init 
 static u32 s_w, s_h, s_ui_w;        /* the screen; the canvas' width */
 static int s_margin, s_front;
 
-/* The egg (ui.h): its file (tools/make_egg.py), read once and kept. The
- * picture's frames are scaled into s_pic, one at each vsync: they are shown for
- * six. The tile of its background is scaled frame by frame, a ninth at each
- * vsync, into the one of the two s_tile that is not shown. */
-#define EGG_TILE   256
-#define EGG_FILE_PIC 144
-#define PIC_MAX    52
-static const u8 *s_egg_dat[EGG_COUNT];
-static u32 s_pics, s_tiles;         /* frames; 0: none */
-static const u8 *s_tile_in;         /* a byte a pixel: which of s_tile_rgb */
-static u32 s_tile_rgb[256];
-static u32 *s_pic, *s_tile[2], s_pic_off, s_tile_off[2];
-static const u8 *s_pic_rgb;
-static u32 s_pic_w, s_pic_h, s_pic_pitch, s_tile_w, s_tile_h;   /* pixels */
-static u32 s_time;                  /* vsyncs since it started */
-
-static void egg_tile(u32 *out, u32 frame, u32 y, u32 end)
-{
-	const u8 *in = s_tile_in + frame * EGG_TILE * EGG_TILE, *row;
-	u32 x;
-
-	for (; y < end; y++) {
-		row = in + y * EGG_TILE / s_tile_h * EGG_TILE;
-		for (x = 0; x < s_tile_w; x++)
-			out[y * s_tile_w + x] = s_tile_rgb[row[x * EGG_TILE / s_tile_w]];
-	}
-}
-
-/* w x h pixels, each the average of 4 x 4 points of the frame */
-static void egg_pic(u32 frame)
-{
-	const u8 *in = s_pic_rgb + frame * EGG_FILE_PIC * EGG_FILE_PIC * 3, *row, *p;
-	u32 *out = s_pic + frame * s_pic_pitch * s_pic_h;
-	static u32 at[4 * 1920 * EGG_PIC / UI_W_43];   /* where each quarter pixel is */
-	u32 x, y, i, k, c, v, sum[3];
-
-	for (x = 0; x < s_pic_w * 4; x++)
-		at[x] = x * EGG_FILE_PIC / (s_pic_w * 4) * 3;
-
-	for (y = 0; y < s_pic_h; y++)
-		for (x = 0; x < s_pic_w; x++) {
-			sum[0] = sum[1] = sum[2] = 0;
-			for (i = 0; i < 4; i++) {
-				row = in + (y * 4 + i) * EGG_FILE_PIC / (s_pic_h * 4) * EGG_FILE_PIC * 3;
-				for (k = 0; k < 4; k++) {
-					p = row + at[x * 4 + k];
-					sum[0] += p[0];
-					sum[1] += p[1];
-					sum[2] += p[2];
-				}
-			}
-			for (c = v = 0; c < 3; c++)
-				v = v << 8 | sum[c] / 16;
-			out[y * s_pic_pitch + x] = v;
-		}
-}
-
-static const u8 *egg_file(int egg)
-{
-	static const char *const path[EGG_COUNT] = { NULL, EGG_DIR "psycho.dat", EGG_DIR "liquid.dat" };
-	sysFSStat st;
-	u64 n = 0;
-	s32 fd;
-	u8 *p;
-
-	if (s_egg_dat[egg] || sysLv2FsStat(path[egg], &st) != 0 || st.st_size < 16 ||
-	    !(p = memalign(16, st.st_size)))
-		return s_egg_dat[egg];
-	if (sysLv2FsOpen(path[egg], SYS_O_RDONLY, &fd, 0, NULL, 0) == 0) {
-		sysLv2FsRead(fd, p, st.st_size, &n);
-		sysLv2FsClose(fd);
-	}
-	if (n == st.st_size && !memcmp(p, "EGG2", 4) && ((u32 *)p)[1] <= PIC_MAX &&
-	    n == 16 + 84 * 84 * 3 + (u64)((u32 *)p)[3] * 2 + 256 * 3 +
-	         (u64)((u32 *)p)[2] * EGG_TILE * EGG_TILE +
-	         (u64)((u32 *)p)[1] * EGG_FILE_PIC * EGG_FILE_PIC * 3)
-		s_egg_dat[egg] = p;
-	else
-		free(p);
-	return s_egg_dat[egg];
-}
-
-/* the mode on, or off with EGG_NONE; without its file only the colours change */
-static void egg_set(int egg)
-{
-	const u8 *p = egg ? egg_file(egg) : NULL;
-	const u32 *head = (const u32 *)p;
-	u32 i;
-
-	s_ui.egg = egg;
-	s_ui.egg_muted = 0;
-	s_ui.egg_volume = 67;                /* the site's slider: it starts at 0.10, */
-	music_egg_volume(0.10f);             /* 100 is 0.15 */
-	s_ui.egg_logo = p ? p + 16 : NULL;
-	music_egg(egg, p ? (const s16 *)(p + 16 + 84 * 84 * 3) : NULL, p ? head[3] : 0);
-	s_pics = s_tiles = 0;
-	s_time = 0;
-	if (!p)
-		return;
-	if (!s_pic) {
-		s_pic_w = EGG_PIC * s_w / s_ui_w;
-		s_pic_h = EGG_PIC * s_h / UI_H_;
-		s_pic_pitch = (s_pic_w + 15) & ~15;
-		s_tile_w = (2 * EGG_TILE * s_w / s_ui_w + 15) & ~15;
-		s_tile_h = 2 * EGG_TILE * s_h / UI_H_;
-		s_pic = rsxMemalign(64, s_pic_pitch * s_pic_h * 4 * PIC_MAX);
-		for (i = 0; i < 2; i++)
-			s_tile[i] = rsxMemalign(64, s_tile_w * s_tile_h * 4);
-		if (!s_pic || !s_tile[0] || !s_tile[1] ||
-		    rsxAddressToOffset(s_pic, &s_pic_off) != 0 ||
-		    rsxAddressToOffset(s_tile[0], &s_tile_off[0]) != 0 ||
-		    rsxAddressToOffset(s_tile[1], &s_tile_off[1]) != 0) {
-			s_pic = NULL;
-			return;
-		}
-	}
-	p += 16 + 84 * 84 * 3 + head[3] * 2;
-	for (i = 0; i < 256; i++, p += 3)
-		s_tile_rgb[i] = (u32)p[0] << 16 | p[1] << 8 | p[2];
-	s_tile_in = p;
-	s_pic_rgb = p + head[2] * EGG_TILE * EGG_TILE;
-	egg_pic(0);
-	s_pics = head[1];
-	s_tiles = head[2];
-	if (s_tiles)
-		egg_tile(s_tile[0], 0, 0, s_tile_h);
-	__asm__ volatile("sync");
-}
-
 static int stars_init(void);
 
 static int screen_init(void)
@@ -522,30 +393,6 @@ static int stars_init(void)
 	return 0;
 }
 
-/* The egg's background, moving like the stars: its tile side by side. Its
- * frames change every 0.15 s; the next one is prepared meanwhile. */
-static void egg_compose(u64 t)
-{
-	u32 step = s_time % 9, frame = s_time / 9, x, y, ox, oy, sx, sy, w, h;
-
-	ox = t * 8 * s_w / (60 * s_ui_w) % s_tile_w;
-	oy = t * 4 * s_h / (60 * UI_H_) % s_tile_h;
-	for (y = 0; y < s_h; y += h) {
-		sy = y ? 0 : oy;
-		h = s_tile_h - sy < s_h - y ? s_tile_h - sy : s_h - y;
-		for (x = 0; x < s_w; x += w) {
-			sx = x ? 0 : ox;
-			w = s_tile_w - sx < s_w - x ? s_tile_w - sx : s_w - x;
-			rsxSetTransferImage(s_gcm, GCM_TRANSFER_LOCAL_TO_LOCAL, s_fb_off[s_front],
-			                    s_w * 4, x, y, s_tile_off[frame & 1], s_tile_w * 4,
-			                    sx, sy, w, h, 4);
-		}
-	}
-	egg_tile(s_tile[~frame & 1], (frame + 1) % s_tiles, s_tile_h * step / 9,
-	         s_tile_h * (step + 1) / 9);
-	__asm__ volatile("sync");
-}
-
 /* The next picture into the hidden buffer: the background, moving by 8 canvas
  * pixels a second, with the GIF's own times (1.6 s, then about 0.05 s for each
  * frame of its shooting star); the card on it. */
@@ -555,10 +402,7 @@ static void screen_compose(void)
 	u32 f = t % 105, x, y;
 
 	s_front ^= 1;
-	if (s_tiles)
-		egg_compose(t);
-	else
-		rsxSetTransferImage(s_gcm, GCM_TRANSFER_LOCAL_TO_LOCAL, s_fb_off[s_front], s_w * 4, 0, 0,
+	rsxSetTransferImage(s_gcm, GCM_TRANSFER_LOCAL_TO_LOCAL, s_fb_off[s_front], s_w * 4, 0, 0,
 	                    s_star_off[f < 96 ? 0 : (f - 96) / 3 + 1], s_star_pitch,
 	                    t * 8 * s_w / (60 * s_ui_w) % s_star_w,
 	                    t * 4 * s_h / (60 * UI_H_) % s_star_h, s_w, s_h, 4);
@@ -566,16 +410,6 @@ static void screen_compose(void)
 	y = (CARD_Y * s_h + UI_H_ - 1) / UI_H_;
 	rsxSetTransferImage(s_gcm, GCM_TRANSFER_LOCAL_TO_LOCAL, s_fb_off[s_front], s_w * 4, x, y,
 	                    s_page_off, s_w * 4, x, y, s_w - 2 * x, s_h - 2 * y, 4);
-	if (s_pics && !s_ui.credits)         /* 0.1 s a frame */
-		rsxSetTransferImage(s_gcm, GCM_TRANSFER_LOCAL_TO_LOCAL, s_fb_off[s_front], s_w * 4,
-		                    EGG_PIC_X(s_ui_w, s_margin) * s_w / s_ui_w, EGG_PIC_Y * s_h / UI_H_,
-		                    s_pic_off + s_time / 6 % s_pics * s_pic_pitch * s_pic_h * 4,
-		                    s_pic_pitch * 4, 0, 0, s_pic_w, s_pic_h, 4);
-	s_time++;
-	if (s_time < s_pics) {
-		egg_pic(s_time);
-		__asm__ volatile("sync");
-	}
 	t++;
 }
 
@@ -660,9 +494,7 @@ static int keys_read(void)
 		     (pad[i].BTN_LEFT ? KEY_LEFT : 0) | (pad[i].BTN_RIGHT ? KEY_RIGHT : 0) |
 		     (pad[i].BTN_L1 ? KEY_L1 : 0) | (pad[i].BTN_R1 ? KEY_R1 : 0) |
 		     (pad[i].BTN_CROSS ? KEY_CROSS : 0) | (pad[i].BTN_SQUARE ? KEY_SQUARE : 0) |
-		     (pad[i].BTN_TRIANGLE ? KEY_TRIANGLE : 0) |
-		     (pad[i].BTN_L2 ? KEY_L2 : 0) | (pad[i].BTN_R2 ? KEY_R2 : 0) |
-		     (pad[i].BTN_SELECT ? KEY_SELECT : 0);
+		     (pad[i].BTN_TRIANGLE ? KEY_TRIANGLE : 0);
 		if (pad[i].len >= 8)     /* the left stick like the direction buttons */
 			k |= (pad[i].ANA_L_V < 0x30 ? KEY_UP : 0) |
 			     (pad[i].ANA_L_V > 0xD0 ? KEY_DOWN : 0) |
@@ -690,73 +522,6 @@ static int key_pick(int keys, int prev, int *held)
 	*held = key && key == last && !(down & key) ? *held + 1 : 0;
 	last = key;
 	return (key & -key) == key ? key : 0;
-}
-
-/* The Konami code of mr-prince.com, cross and circle for b and a. Each new key
- * goes through here before it acts; 1: it was the cross, circle is next. That
- * cross does not act, and what the directions before it changed is put back. */
-static int s_code;
-
-static int code_key(int key)
-{
-	static const int code[8] = { KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN,
-	                             KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT };
-	static struct { int key; struct ui ui; } last[8];   /* the key, the state before it */
-	static u32 n;
-	const struct ui *old = &last[n % 8].ui;
-	int i;
-
-	s_code = key == KEY_CROSS;
-	for (i = 0; i < 8; i++)
-		s_code &= last[(n + i) % 8].key == code[i];
-	if (s_code && old->headset == s_ui.headset) {
-		s_ui.rec = old->rec;
-		s_ui.row = old->row;
-		s_ui.slot = old->slot;
-		s_ui.state = old->state;
-		s_ui.menu = old->menu;
-		s_ui.confirm = old->confirm;
-		s_ui.done = old->done;
-	}
-	last[n % 8].key = key;
-	last[n++ % 8].ui = s_ui;
-	return s_code;
-}
-
-/* one of the two modes by chance, then never the same twice in a row */
-static void egg_next(void)
-{
-	u64 t;
-
-	__asm__ volatile("mftb %0" : "=r"(t));
-	egg_set(s_ui.egg ? EGG_PSYCHO + EGG_LIQUID - s_ui.egg : (t >> 4 & 1) ? EGG_PSYCHO : EGG_LIQUID);
-}
-
-/* The mode's own keys: L2/R2 its volume, select ends it. 1: something changed. */
-static int egg_keys(int keys)
-{
-	static int prev = -1, held;
-	int down = keys > 0 && prev >= 0 ? keys & ~prev : 0, d, v = s_ui.egg_volume;
-
-	prev = keys;
-	if (!s_ui.egg || keys <= 0)
-		return 0;
-	if (down & KEY_SELECT) {
-		egg_set(EGG_NONE);
-		sound_play(SOUND_CLICK);
-		return 1;
-	}
-	d = (keys & KEY_R2 ? 1 : 0) - (keys & KEY_L2 ? 1 : 0);
-	held = down & (KEY_L2 | KEY_R2) ? 0 : held + 1;
-	if (!d || held % 3)
-		return 0;
-	v = v + d < 0 ? 0 : v + d > 100 ? 100 : v + d;
-	if (v == s_ui.egg_volume)
-		return 0;
-	s_ui.egg_volume = v;
-	if (!s_ui.egg_muted)
-		music_egg_volume(v * 0.0015f);
-	return 1;
 }
 
 /* What a key did, for the ear: before is the state it found; done: it saved
@@ -803,36 +568,23 @@ int main(void)
 		}
 		keys = keys_read();
 		if (keys < 0 && prev >= 0) {     /* circle: back, or the credits */
-			if (s_code) {
-				egg_next();
-			} else {
-				if (s_ui.headset && s_ui.menu >= 0 && !s_ui.credits)
-					s_ui.menu = -1;
-				else
-					s_ui.credits = !s_ui.credits;
-				s_ui.confirm = 0;
-				s_ui.error = NULL;
-				sound_play(SOUND_CLICK);
-			}
-			code_key(0);
+			if (s_ui.headset && s_ui.menu >= 0 && !s_ui.credits)
+				s_ui.menu = -1;
+			else
+				s_ui.credits = !s_ui.credits;
+			s_ui.confirm = 0;
+			s_ui.error = NULL;
+			sound_play(SOUND_CLICK);
 			draw = 1;
 		}
-		draw |= egg_keys(keys);
-		if (keys > 0)
-			keys &= KEY_L2 - 1;
 		key = key_pick(keys, prev, &held);
 		if (key && (held == 0 || (held >= REPEAT && held % 3 == 0))) {
 			if (held == 0)
 				s_ui.error = NULL;
 			memcpy(&before, &s_ui, sizeof(before));
 			done = 0;
-			if (held == 0 && code_key(key)) {
-				;
-			} else if (s_ui.headset && s_ui.menu >= 0) {
+			if (s_ui.headset && s_ui.menu >= 0) {
 				done = preset_key(key);
-			} else if (key == KEY_TRIANGLE && s_ui.egg) {
-				s_ui.egg_muted = !s_ui.egg_muted;
-				music_egg_volume(s_ui.egg_muted ? 0 : s_ui.egg_volume * 0.0015f);
 			} else if (key == KEY_TRIANGLE) {
 				if (music_error) {
 					s_ui.error = music_error;

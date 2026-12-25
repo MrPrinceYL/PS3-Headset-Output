@@ -81,8 +81,6 @@ PS3 app: no PC needed to change the headset's color.
 Nothing changes until you press X; the headset follows within a second. Close
 the app like any other with the PS button. The mode "Headset default" leaves the
 headset alone again: its own effect comes back when it is plugged in again.
-The table does not tell everything: old-school players may remember a certain
-order of buttons.
 
 <details>
 <summary>Use your own background music</summary>
@@ -337,7 +335,6 @@ App: PSL1GHT, `make pkg` in `app/` builds `app/HeadsetRGB.pkg`.
   controls.
 - ["Underwater Ambient Pad"](https://opengameart.org/content/underwater-ambient-pad) by isaiah658
   (CC0): the app's background music.
-- [minimp3](https://github.com/lieff/minimp3) by lieff (CC0): the app's MP3 decoder.
 - [mr-prince.com](https://mr-prince.com): the app's design, logo and
   background.
 - [W95FA](https://fontsarena.com) by Alina Sava, FontsArena (SIL Open Font License): the app's font.

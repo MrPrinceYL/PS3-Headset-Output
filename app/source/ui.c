@@ -7,24 +7,16 @@
 
 #include "ui.h"
 
-/* the colours of mr-prince.com: its dark style and the two of its Konami code */
-static const struct theme {
-	unsigned int card, head, panel, select, text, accent, gold, warn, box;
-} themes[EGG_COUNT] = {
-	{ 0x1E1E1E, 0x0F0F0F, 0x292929, 0x207825, 0xFFFFFF, 0x2FAF36, 0xB59410, 0xFFFF00, 0x202C20 },
-	{ 0x0F0F0F, 0x1A0000, 0x1A1A1A, 0x8B0000, 0xE8E8E8, 0xDC143C, 0xDC143C, 0xFFD700, 0x230F13 },
-	{ 0x1E0A1E, 0x1A0A1A, 0x2A0A2A, 0x00BFFF, 0xFFFFFF, 0xFF1493, 0xFFD700, 0xFFD700, 0x340B2A },
-}, *th = themes;
-#define CARD    th->card
-#define HEAD    th->head             /* the head's lower end, from black */
-#define PANEL   th->panel
-#define SELECT  th->select
-#define TEXT    th->text
-#define ACCENT  th->accent
-#define GOLD    th->gold
-#define WARN    th->warn
-#define BOX     th->box              /* ACCENT, a tenth on CARD */
+/* the colours of mr-prince.com */
+#define CARD    0x1E1E1E
+#define PANEL   0x292929
+#define SELECT  0x207825
+#define TEXT    0xFFFFFF
 #define DARK    0x000000             /* frames, the icons' plates */
+#define ACCENT  0x2FAF36
+#define GOLD    0xB59410
+#define WARN    0xFFFF00
+#define BOX     0x202C20             /* ACCENT, a tenth on CARD */
 #define MARK    0x808080             /* the watermark */
 #define MARK_W  137                  /* its width */
 /* the layout, by the canvas width (16:9 / 4:3) and the margin; 10 % free above
@@ -35,7 +27,6 @@ static const struct theme {
 #define TOP     72
 #define LINE2   (TOP + 46)           /* the headset */
 #define LIST    (TOP + 98)
-#define ROWS    (band ? LIST + EGG_PIC + 8 : LIST)   /* below the egg's banner */
 #define LOGO    84
 #define MESSAGE 578
 #define HELP    614
@@ -53,7 +44,6 @@ static const struct { const char *name; unsigned char c[3]; } palette[] = {
 extern const unsigned char font_bin[];
 static unsigned int *fb;
 static int fw, side;                 /* its width, the margin */
-static int band;                     /* the egg's banner is shown */
 
 /* in a text: the button's icon */
 #define CROSS    "\1"
@@ -63,8 +53,6 @@ static int band;                     /* the egg's banner is shown */
 #define SIDEWAYS "\5"
 #define L1       "\6"
 #define R1       "\7"
-#define L2       "\10"
-#define R2       "\11"
 
 /* ---- drawing ------------------------------------------------------------ */
 
@@ -93,8 +81,7 @@ enum { NORMAL, BIG, SMALL };         /* 36, 48, 24 px */
 static int icon(int x, int y, int n)
 {
 	static const unsigned int sign[] = {
-		0x8FC4FF, 0xFF9BD2, 0x6FF0B0, 0xFF7A7A, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF,
-		0xFFFFFF
+		0x8FC4FF, 0xFF9BD2, 0x6FF0B0, 0xFF7A7A, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF
 	};
 	const unsigned char *f = font_bin + ICONS;
 	int w = f[0] << 8 | f[1], h = f[2] << 8 | f[3], i;
@@ -119,7 +106,7 @@ static int text(int x, int y, int size, unsigned int c, const char *s)
 
 	h = f[0] << 8 | f[1];
 	for (; *s; s++) {
-		if (*s >= 1 && *s <= 9)
+		if (*s >= 1 && *s <= 7)
 			x = icon(x, y, *s - 1);
 		if (*s < 32 || *s > 126)
 			continue;
@@ -154,16 +141,15 @@ static void brand(int x, int y)
 
 /* the card and its head */
 
-static void draw_card(const struct ui *u, const char *line2)
+static void draw_card(const char *line2)
 {
-	const unsigned char *logo = u->egg_logo ? u->egg_logo : art_bin + 4 * STARS * STARS;
+	const unsigned char *logo = art_bin + 4 * STARS * STARS;
 	int x, y, c, v;
 
 	rect(0, 0, fw, UI_H_, 0);
 	rect(CARD_X(side), CARD_Y, fw - 2 * CARD_X(side), UI_H_ - 2 * CARD_Y, CARD);
 	for (y = 0; y < 106; y++)
-		rect(CARD_X(side), CARD_Y + y, fw - 2 * CARD_X(side), 1,
-		     blend(0, HEAD, y * 255 / 105));
+		rect(CARD_X(side), CARD_Y + y, fw - 2 * CARD_X(side), 1, y * 15 / 105 * 0x10101u);
 	rect(CARD_X(side), CARD_Y + 106, fw - 2 * CARD_X(side), 2, ACCENT);
 	for (y = 0; y < LOGO; y++)
 		for (x = 0; x < LOGO; x++, logo += 3) {
@@ -373,22 +359,21 @@ static void draw_presets(const struct ui *u)
 {
 	const struct rgb_rec *r;
 	char s[48];
-	int i, y = ROWS, h = band ? 54 : 68, t = (h - 32) / 2;
+	int i, y = LIST;
 
-	for (i = 0; i < PRESETS; i++, y += h + (band ? 6 : 9)) {
+	for (i = 0; i < PRESETS; i++, y += 77) {
 		r = u->preset[i];
-		rect(LEFT, y, WIDTH, h, i == u->menu ? SELECT : PANEL);
+		rect(LEFT, y, WIDTH, 68, i == u->menu ? SELECT : PANEL);
 		snprintf(s, sizeof(s), "Preset %d", i + 1);
-		text(LEFT + 24, y + t, NORMAL, TEXT, s);
-		text(LEFT + 176, y + t, NORMAL, TEXT, r ? mode_names[r->mode] : "empty");
+		text(LEFT + 24, y + 18, NORMAL, TEXT, s);
+		text(LEFT + 176, y + 18, NORMAL, TEXT, r ? mode_names[r->mode] : "empty");
 		if (!r)
 			continue;
 		if (headset_caps(u->headset, r->mode).bright) {
 			snprintf(s, sizeof(s), "%d %%", (r->bright * 100 + 127) / 255);
-			text(LEFT + (WIDE ? 480 : 390), y + t, NORMAL, TEXT, s);
+			text(LEFT + (WIDE ? 480 : 390), y + 18, NORMAL, TEXT, s);
 		}
-		swatches(u, r, LEFT + WIDTH - 20, y + 12 - (band ? 4 : 0), h - (band ? 16 : 24),
-		         WIDE ? 370 : 230, -2);
+		swatches(u, r, LEFT + WIDTH - 20, y + 12, 44, WIDE ? 370 : 230, -2);
 	}
 	if (u->error)
 		text(LEFT, MESSAGE, NORMAL, WARN, u->error);
@@ -439,66 +424,8 @@ static void draw_credits(void)
 	text(LEFT, HELP, NORMAL, TEXT, CIRCLE " Back");
 }
 
-/* s from x, y in lines no longer than w; '\n' starts a new one */
-static void paragraph(int x, int y, int w, unsigned int c, const char *s)
-{
-	char line[96];
-	int n, last;
-
-	for (; *s; s += last + (s[last] != 0), y += 24) {
-		for (n = last = 0; ; n++) {
-			if (s[n] == ' ' || s[n] == '\n' || !s[n]) {
-				snprintf(line, sizeof(line), "%.*s", n, s);
-				if (last && text(fw, y, SMALL, 0, line) - fw > w)
-					break;
-				last = n;
-			}
-			if (!s[n] || s[n] == '\n')
-				break;
-		}
-		snprintf(line, sizeof(line), "%.*s", last, s);
-		text(x, y, SMALL, c, line);
-	}
-}
-
-static void button(int x, int y, unsigned int back, unsigned int line, const char *s)
-{
-	int w = text(fw, y, SMALL, 0, s) - fw;       /* outside: only its width */
-
-	rect(x, y, 90, 28, line);
-	rect(x + 1, y + 1, 88, 26, back);
-	text(x + (90 - w) / 2, y + 2, SMALL, 0xFFFFFF, s);
-}
-
-/* The site's banner in this mode: its text, "Mute", the volume and "Exit",
- * then the picture, which main.c puts there. */
-static void draw_egg(const struct ui *u)
-{
-	static const char *const say[EGG_COUNT] = {
-		"", "We will turn the world up, up, down, down, left, right, left, right, x & o.\n"
-		"together", "I am liquid same. and so are you"
-	};
-	int x = EGG_PIC_X(fw, side) - 140, y = LIST, i, j, k = x + 8 + 74 * u->egg_volume / 100;
-
-	paragraph(LEFT, LIST + (WIDE ? 24 : 0), x - 92 - LEFT, GOLD, say[u->egg]);
-	text(x - 38, y - 3, NORMAL, TEXT, TRIANGLE);
-	button(x, y, ACCENT, SELECT == 0x00BFFF ? 0xFF69B4 : 0xB22222, u->egg_muted ? "Unmute" : "Mute");
-	text(x - 38, y + 31, NORMAL, TEXT, L2);
-	text(x + 94, y + 31, NORMAL, TEXT, R2);
-	rect(x, y + 41, 90, 14, ACCENT);
-	rect(x + 1, y + 42, 88, 12, 0x1A1A1A);
-	for (j = -8; j <= 8; j++)
-		for (i = -8; i <= 8; i++)
-			if (i * i + j * j <= 68)
-				rect(k + i, y + 48 + j, 1, 1, ACCENT);
-	text(x - 82, y + 70, SMALL, TEXT, "SELECT");
-	button(x, y + 68, 0x666666, 0x888888, "Exit");
-}
-
 static const char *music_hint(const struct ui *u)
 {
-	if (u->egg)
-		return u->egg_muted ? TRIANGLE " Unmute   " : TRIANGLE " Mute   ";
 	return u->music < 0 ? "" : u->music ? TRIANGLE " Music off   " : TRIANGLE " Music on   ";
 }
 
@@ -507,26 +434,24 @@ void ui_draw(const struct ui *u, unsigned int *canvas, int width, int margin)
 	static const char *const names[ROW_COUNT] = {
 		"Mode", "Part", "Color", "Red", "Green", "Blue", "Brightness", "Speed"
 	};
-	static const unsigned int bar[] = { 0xFF5050, 0x40E040, 0x60A0FF };
+	static const unsigned int bar[ROW_COUNT] = {
+		0, 0, 0, 0xFF5050, 0x40E040, 0x60A0FF, GOLD, GOLD
+	};
 	char s[96];
-	int row, y, v, max, i, w, sel, pitch = 50;
+	int row, y = LIST, v, max, i, w, sel;
 
 	fb = canvas;
 	fw = width;
 	side = margin;
-	th = &themes[u->egg];
-	band = u->egg && !u->credits;
-	draw_card(u, u->credits ? "Credits" : u->headset ? u->headset->name : "No headset");
+	draw_card(u->credits ? "Credits" : u->headset ? u->headset->name : "No headset");
 	if (u->credits) {
 		draw_credits();
 		return;
 	}
-	if (band)
-		draw_egg(u);
 	if (!u->headset) {
-		box(LEFT, ROWS, WIDTH, 130);
-		text(LEFT + 24, ROWS + 20, NORMAL, TEXT, "No supported headset connected.");
-		text(LEFT + 24, ROWS + 70, NORMAL, TEXT, "Plug it into a USB port of the PS3.");
+		box(LEFT, LIST, WIDTH, 130);
+		text(LEFT + 24, LIST + 20, NORMAL, TEXT, "No supported headset connected.");
+		text(LEFT + 24, LIST + 70, NORMAL, TEXT, "Plug it into a USB port of the PS3.");
 		text(LEFT, MESSAGE, NORMAL, WARN, u->error ? u->error : "");
 		i = text(LEFT, HELP, NORMAL, TEXT, music_hint(u));
 		text(i, HELP, NORMAL, TEXT, CIRCLE " Credits");
@@ -537,18 +462,11 @@ void ui_draw(const struct ui *u, unsigned int *canvas, int width, int margin)
 		draw_presets(u);
 		return;
 	}
-	y = ROWS;
-	if (band) {                          /* at most 8 rows in 302 lines */
-		for (row = v = 0; row < ROW_COUNT; row++)
-			v += row_shown(u, row);
-		pitch = v > 7 ? 37 : 43;
-		y -= (50 - pitch) / 2;       /* the rows' text and bars stay in the middle */
-	}
 	for (row = 0; row < ROW_COUNT; row++) {
 		if (!row_shown(u, row))
 			continue;
 		sel = row == u->row;
-		rect(LEFT, y + (50 - pitch) / 2, WIDTH, pitch - (band ? 3 : 5), sel ? SELECT : PANEL);
+		rect(LEFT, y, WIDTH, 45, sel ? SELECT : PANEL);
 		text(LEFT + 24, y + 6, NORMAL, TEXT, row == ROW_SLOT && u->rec.mode != MODE_STATIC ?
 		     "Color number" : names[row]);
 		if (row <= ROW_COLOR) {
@@ -570,15 +488,14 @@ void ui_draw(const struct ui *u, unsigned int *canvas, int width, int margin)
 			max = row == ROW_SPEED ? 10 : 255;
 			w = LEFT + WIDTH - 146 - VALUE;
 			rect(VALUE, y + 12, w, 22, DARK);
-			rect(VALUE + 4, y + 16, (w - 8) * v / max, 14,
-			     row < ROW_BRIGHT ? bar[row - ROW_R] : GOLD);
+			rect(VALUE + 4, y + 16, (w - 8) * v / max, 14, bar[row]);
 			if (row == ROW_BRIGHT)
 				snprintf(s, sizeof(s), "%d %%", (v * 100 + 127) / 255);
 			else
 				snprintf(s, sizeof(s), "%d", v);
 			text(LEFT + WIDTH - 122, y + 6, NORMAL, TEXT, s);
 		}
-		y += pitch;
+		y += 50;
 	}
 	if (u->error)
 		text(LEFT, MESSAGE, NORMAL, WARN, u->error);
